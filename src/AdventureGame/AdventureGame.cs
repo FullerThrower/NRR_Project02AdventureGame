@@ -20,6 +20,15 @@ public class AdventureGame
 	private bool isAdventureAlive;
 	private string lastDirection;
 
+	private int exitRow;
+	private int exitCol;
+
+	private int grueRow;
+	private int grueCol;
+
+	private bool isGrueActive;
+	private bool hasPlayerWon;
+
 	public AdventureGame()
 	{
 
@@ -98,6 +107,23 @@ public class AdventureGame
 		isAdventureAlive = true;
 
 		lastDirection = string.Empty;
+
+		string filePath = Path.Combine("res", "DungeonTemplate.txt");
+
+		dungeon = DungeonLoader.Load(filePath);
+
+		aRow = 1;
+		aCol = 1;
+
+		exitRow = DungeonLoader.LastExitRow;
+		exitCol = DungeonLoader.LastExitCol;
+
+		grueRow = DungeonLoader.LastGrueRow;
+		grueCol = DungeonLoader.LastGrueCol;
+
+		isGrueActive = false;
+		hasPlayerWon = false;
+
 	}
 
 	private void ShowGameStartScreen()
@@ -192,17 +218,51 @@ public class AdventureGame
 
 	private void UpdateGameState()
 	{
+		if (hasPlayerQuit)
+		{
+			return;
+		}
 
+		CheckGrueCaughtPlayer();
+
+		if (!isAdventureAlive)
+		{
+			return;
+		}
+
+		CheckPlayerReachedExit();
+
+		if (hasPlayerWon)
+		{
+			return;
+		}
+
+		if (isGrueActive)
+		{
+			MoveGrueTowardAdventurer();
+			CheckGrueCaughtPlayer();
+		}
 	}
 
 	private bool IsGameOver()
 	{
-		return isChestOpen || hasPlayerQuit || !isAdventureAlive;
+		return hasPlayerWon || hasPlayerQuit || !isAdventureAlive;
 	}
 
 	private void ShowGameOverScreen()
 	{
-		Console.WriteLine("Game Over!");
+		if (hasPlayerWon)
+		{
+			Console.WriteLine("You escaped the dungeon with the treasure. You win!");
+		}
+		else if (hasPlayerQuit)
+		{
+			Console.WriteLine("You quit the game!");
+		}
+		else
+		{
+			Console.WriteLine("Game Over! The Grue ate you.");
+		}
 	}
 
 	private void GoNorth(Room r)
@@ -291,8 +351,11 @@ public class AdventureGame
 		{
 			if(adventurer.HasKey())
 			{
-				Console.WriteLine("You got the treasure!");
+				Console.WriteLine("You opened the treasure chest!");
+				Console.WriteLine("The Grue heard the chest open and is now chasing you!");
+
 				isChestOpen = true;
+				isGrueActive = true;
 			}
 			else
 			{
@@ -310,4 +373,129 @@ public class AdventureGame
 		Console.WriteLine("You quit the game!");
 		hasPlayerQuit = true;
 	}
+
+	private void CheckPlayerReachedExit()
+	{
+		if (isChestOpen && aRow == exitRow && aCol == exitCol)
+		{
+			Console.WriteLine("You found the dungeon exit after opening the treasure chest!");
+			hasPlayerWon = true;
+		}
+	}
+
+	private void CheckGrueCaughtPlayer()
+	{
+		if (isGrueActive && aRow == grueRow && aCol == grueCol)
+		{
+			Console.WriteLine("The Grue caught you!");
+			isAdventureAlive = false;
+		}
+	}
+
+	private void MoveGrueTowardAdventurer()
+	{
+		var nextStep = GetNextGrueStep();
+
+		if (nextStep == null)
+		{
+			return;
+		}
+
+		grueRow = nextStep.Value.row;
+		grueCol = nextStep.Value.col;
+
+		Console.WriteLine("The Grue moves closer...");
+	}
+
+	private (int row, int col)? GetNextGrueStep()
+	{
+		int rows = dungeon.GetLength(0);
+		int cols = dungeon.GetLength(1);
+
+		bool[,] visited = new bool[rows, cols];
+		(int row, int col)[,] previous = new (int row, int col)[rows, cols];
+
+		Queue<(int row, int col)> queue = new();
+
+		queue.Enqueue((grueRow, grueCol));
+		visited[grueRow, grueCol] = true;
+
+		while (queue.Count > 0)
+		{
+			var current = queue.Dequeue();
+
+			if (current.row == aRow && current.col == aCol)
+			{
+				break;
+			}
+
+			foreach (var neighbor in GetNeighbors(current.row, current.col))
+			{
+				if (!visited[neighbor.row, neighbor.col])
+				{
+					visited[neighbor.row, neighbor.col] = true;
+					previous[neighbor.row, neighbor.col] = current;
+					queue.Enqueue(neighbor);
+				
+				}
+			}
+		}
+
+		if (!visited[aRow, aCol])
+		{
+			return null;
+		}
+
+		int stepRow = aRow;
+		int stepCol = aCol;
+
+		while (previous[stepRow, stepCol] != (grueRow, grueCol))
+		{
+			var previousStep = previous[stepRow, stepCol];
+			stepRow = previousStep.row;
+			stepCol = previousStep.col;
+		}
+
+		return (stepRow, stepCol);
+	}
+
+	private List<(int row, int col)> GetNeighbors(int row, int col)
+	{
+		List<(int row, int col)> neighbors = new();
+
+		if (IsTraversable(row - 1, col))
+		{
+			neighbors.Add((row - 1, col));
+		}
+
+		if (IsTraversable(row + 1, col))
+		{
+			neighbors.Add((row + 1, col));
+		}
+
+		if (IsTraversable(row, col + 1))
+		{
+			neighbors.Add((row, col + 1));
+		}
+
+		if (IsTraversable(row, col - 1))
+		{
+			neighbors.Add((row, col - 1));
+		
+		}
+
+		return neighbors;
+	}
+
+	private bool IsTraversable(int row, int col)
+	{
+		return row >= 0 &&
+		 	  row < dungeon.GetLength(0) &&
+			   col >= 0 &&
+			   col < dungeon.GetLength(1) &&
+			   dungeon[row, col] != null;
+	}
+
 }
+
+

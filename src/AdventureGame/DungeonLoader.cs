@@ -3,6 +3,10 @@ namespace AdventureGame;
 public static class DungeonLoader
 {
 	private const char Wall = '#';
+	public static int LastExitRow { get; private set; }
+	public static int LastExitCol { get; private set; }
+	public static int LastGrueRow { get; private set; }
+	public static int LastGrueCol { get; private set; }
 
 	public static Room[,] Load(string filePath)
 	{
@@ -19,6 +23,13 @@ public static class DungeonLoader
 		int keyCol = int.Parse(lines[7]);
 		int chestRow = int.Parse(lines[8]);
 		int chestCol = int.Parse(lines[9]);
+		int grueRow = int.Parse(lines[10]);
+		int grueCol = int.Parse(lines[11]);
+
+		LastExitRow = exitRow;
+		LastExitCol = exitCol;
+		LastGrueRow = grueRow;
+		LastGrueCol = grueCol;
 
 		// lines[10] and lines[11] are grueRow/grueCol if needed elsewhere
 
